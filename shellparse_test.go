@@ -34,6 +34,28 @@ func TestCollectAllCommands_CommentThenCurl(t *testing.T) {
 	}
 }
 
+func TestCollectAllCommands_TimeKeyword(t *testing.T) {
+	tests := []struct {
+		cmd  string
+		want []string
+	}{
+		{"time ls -la", []string{"ls -la"}},
+		{"time -p ls", []string{"ls"}},
+		{"time ls | grep x", []string{"ls", "grep x"}},
+		{"time (ls; pwd)", []string{"ls", "pwd"}},
+		{"time echo $(whoami)", []string{"echo $(whoami)", "whoami"}},
+		{"time", nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.cmd, func(t *testing.T) {
+			got := CollectAllCommands(tc.cmd)
+			if !equalTexts(tc.want, got) {
+				t.Errorf("CollectAllCommands(%q)\n  got  %v\n  want %v", tc.cmd, cmdTexts(got), tc.want)
+			}
+		})
+	}
+}
+
 func TestCollectAllCommands(t *testing.T) {
 	tests := []struct {
 		name string

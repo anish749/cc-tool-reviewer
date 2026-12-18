@@ -28,6 +28,18 @@ func TestCommand(t *testing.T) {
 		{"npx no flags", []string{"npx", "tsc"}, "npx tsc"},
 		{"npx keeps --package", []string{"npx", "--package", "evil", "tsc"}, "npx --package evil tsc"},
 		{"bare npx", []string{"npx"}, "npx"},
+		{"timeout drops duration", []string{"timeout", "5", "ls", "-la"}, "ls -la"},
+		{"timeout -k and -s", []string{"timeout", "-k", "2", "-s", "KILL", "10s", "make", "test"}, "make test"},
+		{"timeout joined short flags", []string{"timeout", "-k2", "-sKILL", "10s", "make"}, "make"},
+		{"timeout long flags", []string{"timeout", "--kill-after=2", "--signal", "TERM", "--preserve-status", "--foreground", "1m", "make"}, "make"},
+		{"timeout then git normalizer", []string{"timeout", "30", "git", "-C", "/foo", "status"}, "git status"},
+		{"timeout unknown flag kept", []string{"timeout", "--bogus", "5", "ls"}, "timeout --bogus 5 ls"},
+		{"timeout without command kept", []string{"timeout", "5"}, "timeout 5"},
+		{"bare timeout", []string{"timeout"}, "timeout"},
+		{"time command", []string{"time", "-p", "ls"}, "ls"},
+		{"time -o kept", []string{"time", "-o", "out.txt", "ls"}, "time -o out.txt ls"},
+		{"nested wrappers", []string{"timeout", "5", "time", "go", "test"}, "go test"},
+		{"bare time", []string{"time"}, "time"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
