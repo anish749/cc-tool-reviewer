@@ -995,8 +995,8 @@ func TestDenyBeforeAllow(t *testing.T) {
 }
 
 // An allow rule may only auto-match a normalized form that executes
-// identically to the original command: normalization strips git global
-// flags and leading env-var assignments — and nothing else. Redirects
+// identically to the original command: normalization strips global flags,
+// time/timeout wrappers and leading env-var assignments — and nothing else. Redirects
 // are part of what executes, so they must never be normalized away.
 func TestMatchesRule_NormalizationMustNotHideExecution(t *testing.T) {
 	tests := []struct {
@@ -1177,6 +1177,59 @@ func TestMatchesAll_BashNotGovernedByMonitorRules(t *testing.T) {
 
 	if validatedMatchesAll(t, "Bash", bashInput("rm -rf /tmp/x"), rules).Matched {
 		t.Error("Monitor rules must not govern Bash commands")
+	}
+}
+
+func TestMatchesAll_TimeAndTimeoutWrappers(t *testing.T) {
+	rules := []Rule{
+		{Tool: "Bash", Pattern: "go test:*"},
+		{Tool: "Bash", Pattern: "git status:*"},
+		{Tool: "Bash", Pattern: "grep:*"},
+	}
+
+	tests := []struct {
+		command string
+		want    bool
+	}{
+		{"time go test ./...", true},
+		{"time -p go test ./...", true},
+		{"time go test ./... | grep FAIL", true},
+		{"FOO=1 time go test ./...", true},
+		{"timeout 60 go test ./...", true},
+		{"timeout -k 5 -s KILL 2m go test ./...", true},
+		{"timeout 10 git -C /foo status", true},
+		{"time timeout 60 go test ./...", true},
+		{"time rm -rf /tmp/x", false},
+		{"time go test ./... | rm -rf /tmp/x", false},
+		{"timeout 5 rm -rf /tmp/x", false},
+		{"timeout --bogus 5 go test", false},
+		{"time -o /tmp/out go test", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.command, func(t *testing.T) {
+			got := validatedMatchesAll(t, "Bash", bashInput(tc.command), rules)
+			if got.Matched != tc.want {
+				t.Errorf("Matched = %v, want %v (unmatched=%v)", got.Matched, tc.want, got.UnmatchedCommands)
+			}
+		})
+	}
+}
+
+func TestMatchesAny_DenyThroughTimeAndTimeout(t *testing.T) {
+	rules := []Rule{{Tool: "Bash", Pattern: "rm:*"}}
+
+	for _, cmd := range []string{
+		"time rm -rf /tmp/x",
+		"time ls | rm -rf /tmp/x",
+		"timeout 5 rm -rf /tmp/x",
+		"timeout -s KILL 5 rm -rf /tmp/x",
+		"time timeout 5 rm -rf /tmp/x",
+	} {
+		t.Run(cmd, func(t *testing.T) {
+			if !MatchesAny("Bash", bashInput(cmd), rules) {
+				t.Errorf("deny rule rm:* did not match %q", cmd)
+			}
+		})
 	}
 }
 

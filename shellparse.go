@@ -62,6 +62,10 @@ func collectStmt(stmt *syntax.Stmt, src string, out *[]ParsedCommand) {
 		collectStmts(cmd.Stmts, src, out)
 	case *syntax.Block:
 		collectStmts(cmd.Stmts, src, out)
+	case *syntax.TimeClause:
+		// The time keyword prefixes a statement, possibly a pipeline;
+		// drop it so the timed commands are matched on their own.
+		collectStmt(cmd.Stmt, src, out)
 	case *syntax.CallExpr:
 		if len(cmd.Args) == 0 && len(cmd.Assigns) > 0 {
 			collectCmdSubsts(cmd, src, out)
